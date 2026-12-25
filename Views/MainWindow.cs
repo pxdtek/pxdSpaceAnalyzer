@@ -148,7 +148,7 @@ public sealed partial class MainWindow : Window
         };
 
         if (Program.LimitedReason is { } why && !_places.IsTest)
-            ShowNotice(why, action: "Restart as administrator", act: RestartElevated);
+            NoticeWithAdmin(why);
 
         RefreshDrives();
         ShowPage(AppPage.Home);
@@ -172,7 +172,11 @@ public sealed partial class MainWindow : Window
         dock.Children.Add(head);
 
         var foot = new StackPanel { Spacing = 8, Margin = new Thickness(12, 8, 12, 14) };
-        if (!Elevation.IsElevated && !_places.IsTest)
+        if (!Elevation.IsElevated && pxdStandard.pxdStore.IsPackaged)
+        {
+            foot.Children.Add(new TextBlock { Text = StoreAdminTip, Classes = { "muted" }, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 4, 4) });
+        }
+        else if (!Elevation.IsElevated && !_places.IsTest)
         {
             var admin = new Button { Content = "Restart as administrator", HorizontalAlignment = HorizontalAlignment.Stretch };
             ToolTip.SetTip(admin, "Read every folder (including Windows' own and other users') and clean Windows' caches. Windows asks first.");
@@ -188,6 +192,13 @@ public sealed partial class MainWindow : Window
         ToolTip.SetTip(feedback, "Report a problem, ask a question or suggest an idea. You get a ticket to follow.");
         feedback.Click += (_, _) => Feedback.Show(this);
         foot.Children.Add(feedback);
+        var donate = new Button { Name = "DonateButton", Content = pxdStandard.pxdStore.DonateLabel, Classes = { "ghost" }, HorizontalAlignment = HorizontalAlignment.Stretch };
+        ToolTip.SetTip(donate, pxdStandard.pxdStore.DonateNote);
+        donate.Click += (_, _) =>
+        {
+            if (!pxdStandard.pxdStore.Donate()) ShowNotice("Couldn't open a browser. The page is " + pxdStandard.pxdStore.DonateUrl);
+        };
+        foot.Children.Add(donate);
         foot.Children.Add(new TextBlock { Text = $"Version {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}", Classes = { "muted" }, FontSize = 11, Margin = new Thickness(4, 2, 0, 0) });
         DockPanel.SetDock(foot, Dock.Bottom);
         dock.Children.Add(foot);
@@ -272,6 +283,15 @@ public sealed partial class MainWindow : Window
         _noticeAction.IsVisible = action is not null;
         _noticeDo = act;
         _notice.IsVisible = true;
+    }
+
+    /// <summary>Windows won't let a Store app restart itself as administrator, but the person can start it that way.</summary>
+    private const string StoreAdminTip = "To read every folder, right-click pxd Space Analyzer in Start and choose Run as administrator.";
+
+    private void NoticeWithAdmin(string text)
+    {
+        if (pxdStandard.pxdStore.IsPackaged) ShowNotice(text + " " + StoreAdminTip);
+        else ShowNotice(text, action: "Restart as administrator", act: RestartElevated);
     }
 
     private void RestartElevated()
@@ -507,7 +527,7 @@ public sealed partial class MainWindow : Window
         {
             var text = $"{Text.Plural(result.UnreadableCount, "folder")} couldn't be read" + (Elevation.IsElevated || _places.IsTest ? " (Windows keeps them locked)." : " (run as administrator).");
             if (Elevation.IsElevated || _places.IsTest || SelfTestMode) ShowNotice(text);
-            else ShowNotice(text, action: "Restart as administrator", act: RestartElevated);
+            else NoticeWithAdmin(text);
         }
 
         ShowPage(_page is AppPage.Home or AppPage.Waste ? AppPage.Folders : _page);

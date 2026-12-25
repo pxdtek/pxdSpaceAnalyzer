@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
 using pxdSpaceAnalyzer.Core;
 using pxdSpaceAnalyzer.Views;
 
@@ -529,6 +530,17 @@ internal static class SelfTest
         await Task.Delay(50);
         Check("Opens on the start page with the drives", w.CurrentPage == AppPage.Home);
         Shot(w, "home.png");
+        Check("Support pxd is in the sidebar, to ko-fi.com/pxdtek", w.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "DonateButton") && pxdStandard.pxdStore.DonateUrl == "https://ko-fi.com/pxdtek");
+        pxdStandard.pxdStore.Pretend = true;
+        var store = OffScreen();
+        store.Show();
+        await Task.Delay(50);
+        Check("Store edition: no restart button, says how to run as administrator", Elevation.IsElevated
+            || (!store.GetVisualDescendants().OfType<Button>().Any(b => b.Content as string == "Restart as administrator")
+                && store.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains("choose Run as administrator") == true)));
+        Shot(store, "store-home.png");
+        store.Close();
+        pxdStandard.pxdStore.Pretend = null;
 
         // A real scan of the made-up tree through the window.
         var root = Path.Combine(Dir!, "tree");
